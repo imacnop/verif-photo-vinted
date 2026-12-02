@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vérif Photo Vinted</title>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --text:#1b1f24; --muted:#5f6b77; --line:#e1e6eb;
+  --accent:#0e8a7e; --accent-soft:#e3f4f2;
+  --red:#c62828; --red-soft:#fdecea; --orange:#c76a00; --orange-soft:#fff3e0;
+  --green:#2e7d32; --green-soft:#e8f5e9; --grey:#546e7a; --grey-soft:#eceff1;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#14181c; --card:#1d2329; --text:#e6eaee; --muted:#9aa6b2; --line:#2c343c;
+  --accent:#3cc2b3; --accent-soft:#16312e;
+  --red:#ff6b6b; --red-soft:#3a1d1d; --orange:#ffab40; --orange-soft:#3a2a12;
+  --green:#66bb6a; --green-soft:#1b3320; --grey:#b0bec5; --grey-soft:#263238;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.drop{display:block;border:2.5px dashed var(--accent);background:var(--accent-soft);border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer;transition:.15s}
+.drop.over{transform:scale(1.01);filter:brightness(1.05)}
+.drop b{font-size:18px;display:block;margin-bottom:4px}
+.drop small{color:var(--muted)}
+.privacy{font-size:13px;color:var(--muted);margin:8px 2px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:22px;overflow:hidden}
+.head{display:flex;gap:16px;padding:16px;align-items:flex-start;flex-wrap:wrap}
+.thumb{width:170px;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--grey-soft);border:1px solid var(--line)}
+.head .info{flex:1;min-width:240px}
+.fname{font-weight:600;word-break:break-all;margin:0 0 6px}
+.verdict{border-radius:10px;padding:12px 14px;margin-top:6px;font-weight:600}
+.verdict span{display:block;font-weight:400;font-size:14px;margin-top:3px}
+.v-red{background:var(--red-soft);color:var(--red)} .v-orange{background:var(--orange-soft);color:var(--orange)}
+.v-green{background:var(--green-soft);color:var(--green)} .v-grey{background:var(--grey-soft);color:var(--grey)}
+.v-red span,.v-orange span,.v-green span,.v-grey span{color:var(--text)}
+.section{padding:4px 16px 14px;border-top:1px solid var(--line)}
+.section h3{font-size:15px;margin:12px 0 6px}
+ul.clues{margin:0;padding:0;list-style:none}
+ul.clues li{padding:5px 0 5px 26px;position:relative;border-bottom:1px dashed var(--line)}
+ul.clues li:last-child{border-bottom:0}
+ul.clues li::before{position:absolute;left:0;top:5px}
+li.c-red::before{content:"⛔"} li.c-orange::before{content:"⚠️"} li.c-green::before{content:"✅"} li.c-grey::before{content:"ℹ️"}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{color:var(--muted);width:38%}
+code{font-family:Consolas,monospace;font-size:12.5px;word-break:break-all}
+a{color:var(--accent)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+button,.btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 13px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none}
+.btn.alt{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+details{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{font-weight:600;cursor:pointer}
+details li{margin:6px 0}
+.small{font-size:13px;color:var(--muted)}
+.advice{background:var(--accent-soft)}
+.advice ol.steps{margin:4px 0 6px;padding-left:20px}
+.advice ol.steps>li{margin:7px 0}
+.advice ul.check{margin:4px 0;padding-left:18px}
+.advice ul.check li{margin:2px 0;list-style:"☐  "}
+@media print{
+  .drop,.privacy,.toolbar,.btns,details{display:none!important}
+  body{background:#fff;color:#000} .card{break-inside:avoid;border-color:#bbb}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>🔍 Vérif Photo Vinted</h1>
+  <p class="sub">Vérifiez si une photo vient d'un vrai appareil, a été retouchée, ou a été créée par une IA.</p>
+
+  <label class="drop" id="drop">
+    <b>Glissez une ou plusieurs photos ici</b>
+    <small>ou cliquez pour choisir (JPEG, PNG, WebP, HEIC)</small>
+    <input type="file" id="pick" accept="image/*,.heic,.heif" multiple hidden>
+  </label>
+  <p class="privacy">🔒 Tout est analysé dans votre navigateur : aucune photo n'est envoyée sur Internet.</p>
+
+  <div id="results"></div>
+  <div class="toolbar" id="toolbar" hidden>
+    <button class="btn alt" onclick="clearAll()">Effacer</button>
+    <button onclick="window.print()">🖨️ Imprimer / enregistrer le rapport en PDF</button>
+  </div>
+
+  <details>
+    <summary>📋 En cas de litige sur Vinted : que faire ?</summary>
+    <ol>
+      <li><b>Les photos envoyées dans la messagerie Vinted perdent leurs métadonnées.</b> Demandez la <b>photo originale</b> par e-mail, ou en fichier (pas en capture d'écran).</li>
+      <li>Demandez une <b>nouvelle photo</b> de l'article avec un <b>papier écrit à la main</b> : votre pseudo Vinted et la date du jour. C'est très difficile à truquer avec une IA.</li>
+      <li>Si possible, demandez une <b>courte vidéo</b> qui tourne autour de l'article ou du défaut.</li>
+      <li>Faites une <b>recherche d'image inversée</b> (boutons dans chaque rapport) : beaucoup de « preuves » sont des photos volées sur Internet.</li>
+      <li>Gardez toute la conversation <b>dans Vinted</b>, et joignez ce rapport (en PDF) quand vous contactez le service client.</li>
+    </ol>
+    <p class="small">Limites : une absence de métadonnées ne prouve rien (c'est normal après WhatsApp, Messenger ou Vinted). Les métadonnées peuvent aussi être falsifiées par une personne motivée. En revanche, un marquage IA trouvé dans le fichier est une preuve solide.</p>
+  </details>
+</main>
+
+<script>
+// ---------- Lecture binaire ----------
+const latin1 = new TextDecoder('latin1');
+function u32(b,i){return (b[i]<<24|b[i+1]<<16|b[i+2]<<8|b[i+3])>>>0}
+function u32le(b,i){return (b[i]|b[i+1]<<8|b[i+2]<<16|b[i+3]<<24)>>>0}
+function str(b,i,n){return String.fromCharCode(...b.subarray(i,i+n))}
+
+function detectType(b){
+  if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF) return 'JPEG';
+  if(b[0]===0x89&&str(b,1,3)==='PNG') return 'PNG';
+  if(str(b,0,4)==='RIFF'&&str(b,8,4)==='WEBP') return 'WebP';
+  if(str(b,0,3)==='GIF') return 'GIF';
+  if(str(b,4,4)==='ftyp'){const br=str(b,8,4); if(/avif|avis/.test(br)) return 'AVIF'; return 'HEIC';}
+  return 'inconnu';
+}
+
+// Ne garde que les zones de métadonnées (pas les pixels), pour éviter les fausses détections.
+function metadataBytes(b,type){
+  const parts=[], pngText={};
+  try{
+    if(type==='JPEG'){
+      let i=2;
+      while(i<b.length-4 && b[i]===0xFF){
+        const m=b[i+1];
+        if(m===0xFF){i++;continue}
+        if(m===0xD8||(m>=0xD0&&m<=0xD7)||m===0x01){i+=2;continue}
+        if(m===0xDA) break;
+        const len=(b[i+2]<<8)|b[i+3];
+        parts.push(b.subarray(i+4,i+2+len)); i+=2+len;
+      }
+    }else if(type==='PNG'){
+      let i=8;
+      while(i+8<=b.length){
+        const len=u32(b,i), t=str(b,i+4,4), d=b.subarray(i+8,i+8+len);
+        if(t!=='IDAT'){
+          parts.push(d);
+          if(t==='tEXt'){const s=latin1.decode(d); const k=s.split('\0')[0]; pngText[k]=s.slice(k.length+1);}
+          if(t==='iTXt'){const s=new TextDecoder().decode(d); const f=s.split('\0'); pngText[f[0]]=f.slice(4).join('\0') || f[f.length-1];}
+        }
+        if(t==='IEND') break; i+=12+len;
+      }
+    }else if(type==='WebP'){
+      let i=12;
+      while(i+8<=b.length){
+        const t=str(b,i,4), len=u32le(b,i+4);
+        if(!/^(VP8 |VP8L|ALPH|ANMF)$/.test(t)) parts.push(b.subarray(i+8,i+8+len));
+        i+=8+len+(len&1);
+      }
+    }else{
+      const lim=1<<20; parts.push(b.subarray(0,Math.min(b.length,lim)));
+      if(b.length>lim) parts.push(b.subarray(Math.max(lim,b.length-lim)));
+    }
+  }catch(e){ parts.push(b.subarray(0,Math.min(b.length,1<<20))); }
+  return {text: parts.map(p=>latin1.decode(p)).join('\n'), pngText};
+}
+
+// ---------- Règles de détection ----------
+const GENERATORS = [
+  ['ChatGPT / OpenAI', /\b(ChatGPT|OpenAI|DALL[\s·\-]?E)/i],
+  ['Midjourney', /\bMidjourney\b/i],
+  ['Stable Diffusion', /\b(Stable[\s_]?Diffusion|SDXL|stability\.ai|DreamStudio)\b/i],
+  ['Adobe Firefly', /\bFirefly\b/i],
+  ['Google (Gemini / Imagen)', /(Made with Google AI|\bGemini\b|\bImagen\b|SynthID)/i],
+  ['Microsoft Designer / Bing', /(Microsoft Designer|Bing Image Creator)/i],
+  ['Meta AI', /\bMeta AI\b|Imagine with Meta/i],
+  ['Grok (xAI)', /\bGrok\b|\bxAI\b/],
+  ['Flux', /\bFLUX\.1\b|black-forest-labs/i],
+  ['Leonardo.Ai', /Leonardo\.?Ai\b/i],
+  ['Ideogram', /\bIdeogram\b/i],
+  ['NovelAI', /\bNovelAI\b/i],
+  ['Apple Image Playground', /Image Playground/i],
+  ['Recraft / Krea / Runway / Kling', /\b(Recraft|Krea\.ai|RunwayML|Kling AI)\b/i],
+  ['NightCafe / Craiyon / Playground AI', /\b(NightCafe|Craiyon|Playground AI)\b/i],
+  ['Samsung Galaxy AI', /Galaxy AI|Generative Edit|Sketch to Image/i],
+];
+const EDITORS = /(Adobe Photoshop|Photoshop|Lightroom|GIMP|Snapseed|Picsart|Canva|Pixlr|Photopea|Facetune|Remini|Meitu|Photoroom|Fotor|Affinity Photo|Paint\.NET|Luminar|VSCO|Pixelmator|Polarr|BeautyPlus|Airbrush|Lensa)/i;
+const AI_SIZES = new Set(['512x512','768x768','1024x1024','1024x1792','1792x1024','1536x1024','1024x1536','832x1216','1216x832','896x1152','1152x896','1344x768','768x1344','1536x640','640x1536','2048x2048','1456x816','816x1456','1232x928','928x1232']);
+
+// Résolutions d'écran courantes (téléphones, tablettes, PC) : une image sans métadonnées à ces dimensions est très probablement une capture d'écran.
+const SCREEN_SIZES = new Set(['720x1280','720x1520','720x1560','720x1600','720x1612','750x1334','828x1792','1080x1920','1080x2160','1080x2220','1080x2280','1080x2310','1080x2316','1080x2340','1080x2400','1080x2408','1080x2412','1080x2436','1080x2460','1125x2436','1170x2532','1179x2556','1206x2622','1220x2712','1242x2208','1242x2688','1260x2800','1280x2856','1284x2778','1290x2796','1320x2868','1344x2992','1440x2560','1440x2960','1440x3040','1440x3088','1440x3120','1440x3200','1536x2048','1620x2160','1640x2360','1668x2388','2048x2732','1366x768','1536x864','1600x900','1920x1080','1920x1200','2560x1440','2560x1600','2880x1800','3440x1440','3840x2160']);
+function isScreenSize(w,h){ return SCREEN_SIZES.has(w+'x'+h)||SCREEN_SIZES.has(h+'x'+w); }
+
+function fmtDate(d){ if(!(d instanceof Date)||isNaN(d)) return d? String(d):''; return d.toLocaleString('fr-BE',{dateStyle:'medium',timeStyle:'short'}); }
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmtSize(n){return n>1e6?(n/1e6).toFixed(2)+' Mo':(n/1e3).toFixed(0)+' Ko'}
+
+// Dimensions via une balise <img>, avec un délai maximum (certains formats comme le HEIC ne s'affichent pas dans Chrome).
+function imageSize(file){
+  return new Promise(resolve=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    const done=r=>{ clearTimeout(timer); URL.revokeObjectURL(url); resolve(r); };
+    const timer=setTimeout(()=>done(null),4000);
+    img.onload=()=>done(img.naturalWidth?[img.naturalWidth,img.naturalHeight]:null);
+    img.onerror=()=>done(null);
+    img.src=url;
+  });
+}
+
+async function analyze(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const type=detectType(buf);
+  const {text:meta, pngText}=metadataBytes(buf,type);
+  let ex={};
+  try{ ex = await exifr.parse(file,{tiff:true,exif:true,gps:true,xmp:true,iptc:true,jfif:true,ihdr:true,userComment:true,mergeOutput:true,translateValues:true,reviveValues:true}) || {}; }catch(e){ ex={}; }
+  const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  let dims=await imageSize(file);
+  if(!dims){ const w=ex.ExifImageWidth||ex.ImageWidth, h=ex.ExifImageHeight||ex.ImageHeight; if(w&&h) dims=[w,h]; }
+
+  const clues=[]; // {lvl:'red'|'orange'|'green'|'grey', txt}
+  let ai=false, aiEdit=false, edited=false, camera=false;
+
+  // 1. Marquages IA officiels (IPTC / C2PA)
+  if(/compositeWithTrainedAlgorithmicMedia/i.test(meta)){ aiEdit=true; clues.push({lvl:'red',txt:'Marquage officiel IPTC : <b>image composite contenant des éléments générés par IA</b> (photo modifiée par IA).'}); }
+  else if(/trainedAlgorithmicMedia/i.test(meta)){ ai=true; clues.push({lvl:'red',txt:'Marquage officiel IPTC : <b>image générée par une IA</b> (« trainedAlgorithmicMedia »).'}); }
+  else if(/algorithmicMedia/i.test(meta)){ ai=true; clues.push({lvl:'red',txt:'Marquage officiel IPTC : <b>image créée par un algorithme</b>.'}); }
+
+  const hasC2PA=/c2pa/i.test(meta) && /jumb|jumd|c2pa\.(claim|actions|assertions|signature)/i.test(meta);
+  let claimGen='';
+  if(hasC2PA){
+    const m=meta.match(/claim_generator(?:_info)?[^\x20-\x7e]{0,12}(?:[^\x20-\x7e]{0,4}name[^\x20-\x7e]{0,4})?([\x20-\x7e]{3,90})/);
+    if(m) claimGen=m[1].trim();
+    clues.push({lvl:'orange',txt:'Le fichier contient des <b>« Content Credentials » (C2PA)</b>, un certificat d\'origine'+(claimGen?` créé par : <code>${esc(claimGen)}</code>`:'')+'. Utilisé par les générateurs IA, mais aussi par certains appareils récents (Pixel, Galaxy, Leica, Sony). <a href="https://contentcredentials.org/verify" target="_blank" rel="noopener">Vérifier le certificat officiel ↗</a>'});
+  }
+
+  // 2. Noms de générateurs IA dans les métadonnées
+  const found=GENERATORS.filter(([n,re])=>re.test(meta)).map(([n])=>n);
+  if(found.length){ if(!aiEdit) ai=true; clues.push({lvl:'red',txt:'Nom de générateur IA trouvé dans le fichier : <b>'+found.map(esc).join(', ')+'</b>.'}); }
+
+  // 3. Paramètres Stable Diffusion / ComfyUI dans un PNG
+  const pt=Object.keys(pngText).map(k=>k+': '+pngText[k]).join('\n');
+  if(/Steps:\s*\d+[\s\S]*Sampler:/.test(pt) || ('parameters' in pngText && /Seed:/i.test(pt))){ ai=true; clues.push({lvl:'red',txt:'Le PNG contient les <b>paramètres de génération Stable Diffusion</b> (prompt, steps, seed…).'}); }
+  if(/"class_type"/.test(pt) || 'workflow' in pngText){ ai=true; clues.push({lvl:'red',txt:'Le PNG contient un <b>workflow ComfyUI</b> (outil de génération d\'images IA).'}); }
+  if(pngText.prompt && !/"class_type"/.test(pt)){ clues.push({lvl:'orange',txt:'Le PNG contient un champ « prompt » : <code>'+esc(String(pngText.prompt).slice(0,160))+'</code>'}); }
+
+  // 4. Appareil photo
+  const make=String(ex.Make||'').trim(), model=String(ex.Model||'').trim();
+  const iso=ex.ISO||ex.ISOSpeedRatings;
+  const shot=ex.ExposureTime||ex.FNumber||iso||ex.FocalLength;
+  if(make||model){
+    camera=true;
+    const name=model.toLowerCase().startsWith(make.toLowerCase())?model:(make+' '+model).trim();
+    clues.push({lvl:shot?'green':'grey',txt:`Appareil indiqué : <b>${esc(name)}</b>`+(shot?', avec des réglages de prise de vue (exposition, ISO…) comme une vraie photo.':', mais sans réglages de prise de vue.')});
+  }
+
+  // 5. Logiciel de retouche
+  const sw=[ex.Software,ex.CreatorTool,ex.ProcessingSoftware,ex.HistorySoftwareAgent].filter(Boolean).map(String).join(' | ');
+  const swMeta=(meta.match(EDITORS)||[])[0];
+  if(sw && EDITORS.test(sw)){ edited=true; clues.push({lvl:'orange',txt:'Retouché avec : <b>'+esc(sw)+'</b>.'}); }
+  else if(swMeta){ edited=true; clues.push({lvl:'orange',txt:'Trace d\'un logiciel de retouche dans le fichier : <b>'+esc(swMeta)+'</b>.'}); }
+  else if(sw){ clues.push({lvl:'grey',txt:'Logiciel indiqué : <code>'+esc(sw)+'</code> (logiciel normal de l\'appareil).'}); }
+  if(/Remini|Facetune|Lensa|Photoroom/i.test(sw+' '+(swMeta||''))) clues.push({lvl:'orange',txt:'Cette application utilise l\'IA pour améliorer ou modifier les photos.'});
+
+  // 6. Dates
+  const dOrig=ex.DateTimeOriginal||ex.CreateDate, dMod=ex.ModifyDate;
+  if(dOrig instanceof Date && !isNaN(dOrig)){
+    clues.push({lvl:'grey',txt:'Date de prise de vue : <b>'+fmtDate(dOrig)+'</b>.'});
+    if(dOrig.getTime()>Date.now()+864e5) clues.push({lvl:'orange',txt:'La date de prise de vue est <b>dans le futur</b> : l\'horloge de l\'appareil est fausse ou les métadonnées ont été modifiées.'});
+    if(dMod instanceof Date && !isNaN(dMod) && dMod-dOrig>36e5) clues.push({lvl:'orange',txt:'Le fichier a été <b>modifié après la prise de vue</b> (le '+fmtDate(dMod)+').'});
+  }
+  if(typeof ex.latitude==='number' && typeof ex.longitude==='number'){
+    clues.push({lvl:'green',txt:`Position GPS enregistrée : <a href="https://www.openstreetmap.org/?mlat=${ex.latitude}&mlon=${ex.longitude}#map=15/${ex.latitude}/${ex.longitude}" target="_blank" rel="noopener">${ex.latitude.toFixed(5)}, ${ex.longitude.toFixed(5)} ↗</a>`});
+  }
+
+  // 7. Indices faibles
+  const uc=String(ex.UserComment||'')+' '+String(ex.ImageDescription||'');
+  let screenshot=false;
+  if(/screenshot|capture d.écran/i.test(uc) || /Screenshot/.test(meta.slice(0,6000))){ screenshot=true; clues.push({lvl:'orange',txt:'C\'est une <b>capture d\'écran</b>, pas une photo d\'origine.'}); }
+  else if(dims && !camera && isScreenSize(dims[0],dims[1])){ screenshot=true; clues.push({lvl:'orange',txt:`Dimensions ${dims[0]}×${dims[1]} : ce sont celles d'un <b>écran</b> de téléphone ou d'ordinateur. C'est très probablement une <b>capture d'écran</b>, qui efface toutes les traces d'origine (y compris les marquages IA).`}); }
+  else if(dims && !camera && Math.max(...dims)/Math.min(...dims)>=1.95){ screenshot=true; clues.push({lvl:'orange',txt:`Format très allongé (${dims[0]}×${dims[1]}) typique d'un écran de smartphone : probablement une <b>capture d'écran</b>.`}); }
+  if(dims && AI_SIZES.has(dims[0]+'x'+dims[1]) && !camera) clues.push({lvl:'orange',txt:`Dimensions ${dims[0]}×${dims[1]} : taille typique des générateurs d'images IA (simple indice).`});
+  if(!camera && !dOrig && !found.length && !hasC2PA && !ai && !aiEdit && !edited) clues.push({lvl:'grey',txt:'<b>Aucune métadonnée d\'origine.</b> C\'est normal pour une photo passée par Vinted, WhatsApp, Messenger ou Facebook, ou pour une capture d\'écran. Ça ne prouve ni que c\'est une IA, ni que c\'est une vraie photo.'});
+
+  // Verdict
+  let v;
+  if(ai) v={c:'v-red',k:'ia',t:'⛔ Image générée par une IA',s:'Le fichier contient un marquage ou une signature d\'outil d\'IA. C\'est une preuve solide.'};
+  else if(aiEdit) v={c:'v-red',k:'ia-edit',t:'⛔ Photo modifiée par une IA',s:'Le fichier déclare des éléments générés par IA ajoutés à une photo.'};
+  else if(edited) v={c:'v-orange',k:'retouche',t:'⚠️ Photo retouchée',s:'Une application de retouche a été utilisée. Ça peut être une simple correction de luminosité… ou une modification du défaut. Demandez l\'original.'};
+  else if(hasC2PA) v={c:'v-orange',k:'c2pa',t:'⚠️ Certificat d\'origine présent : à vérifier',s:'Ouvrez le lien « Vérifier le certificat officiel » pour lire qui a créé ou modifié l\'image.'};
+  else if(camera && shot) v={c:'v-green',k:'vraie',t:'✅ Indices d\'une vraie photo d\'appareil',s:'Appareil, réglages et date sont présents, sans trace d\'IA ni de retouche. (Des métadonnées peuvent être falsifiées, mais c\'est rare.)'};
+  else if(screenshot) v={c:'v-grey',k:'capture',t:'ℹ️ Capture d\'écran : impossible de conclure par le fichier',s:'Une capture d\'écran efface les métadonnées et les marquages IA. Utilisez les vérifications ci-dessous.'};
+  else v={c:'v-grey',k:'inconnu',t:'ℹ️ Impossible de conclure',s:'Pas assez d\'informations dans le fichier. Utilisez les vérifications ci-dessous.'};
+  const advice = v.k==='inconnu' || v.k==='capture' || screenshot;
+
+  // Tableau des données
+  const rows=[
+    ['Format réel',type+(file.type?` (${file.type})`:'')],
+    ['Taille du fichier',fmtSize(file.size)],
+    ['Dimensions',dims?dims[0]+' × '+dims[1]+' px':'—'],
+    ['Appareil',(make+' '+model).trim()||'—'],
+    ['Objectif',ex.LensModel||'—'],
+    ['Réglages',[ex.ExposureTime?('1/'+Math.round(1/ex.ExposureTime)+' s'):'',ex.FNumber?('f/'+ex.FNumber):'',iso?('ISO '+iso):'',ex.FocalLength?(ex.FocalLength+' mm'):''].filter(Boolean).join(' · ')||'—'],
+    ['Prise de vue',fmtDate(dOrig)||'—'],
+    ['Modification',fmtDate(dMod)||'—'],
+    ['Logiciel',sw||'—'],
+    ['Fichier (date sur le disque)',fmtDate(new Date(file.lastModified))],
+    ['Empreinte SHA-256',{html:'<code>'+hash+'</code>'}],
+  ];
+  return {file,v,clues,rows,advice};
+}
+
+// ---------- Affichage ----------
+const results=document.getElementById('results');
+const ADVICE=`
+    <div class="section advice"><h3>🧭 Le fichier ne suffit pas : vérifiez autrement</h3>
+      <ol class="steps">
+        <li><b>Filigrane invisible Google (SynthID).</b> Il résiste aux captures d'écran. Ouvrez <a href="https://gemini.google.com/" target="_blank" rel="noopener">Gemini ↗</a>, envoyez l'image et demandez : <i>« Cette image a-t-elle été créée ou modifiée avec l'IA de Google ? »</i> (ne détecte que les images faites avec les outils Google).</li>
+        <li><b>Zoomez et cherchez les défauts typiques de l'IA :</b>
+          <ul class="check">
+            <li>étiquettes, tailles ou textes illisibles, lettres déformées ;</li>
+            <li>logos de marque approximatifs ou mal dessinés ;</li>
+            <li>coutures, boutons, fermetures éclair ou lacets qui ne mènent nulle part ;</li>
+            <li>motif du tissu qui change ou se répète bizarrement ;</li>
+            <li>mains et doigts étranges, reflets ou ombres incohérents ;</li>
+            <li>fond trop lisse, flou « artistique », lumière de studio parfaite pour une photo « maison ».</li>
+          </ul></li>
+        <li><b>Recherche d'image inversée</b> (boutons ci-dessous) : elle fonctionne très bien sur une capture et retrouve souvent la photo volée sur Internet.</li>
+        <li><b>La meilleure preuve :</b> demandez une <b>photo prise maintenant</b> avec <b>votre pseudo Vinted et la date du jour écrits sur un papier</b> posé à côté de l'article, ou une <b>courte vidéo</b> qui tourne autour du défaut. Une IA a beaucoup de mal à produire ça de façon crédible.</li>
+        <li>Demandez le <b>fichier original par e-mail</b> (pas via la messagerie Vinted, qui efface les métadonnées), puis analysez-le ici.</li>
+      </ol>
+    </div>`;
+function render(r){
+  const url=URL.createObjectURL(r.file);
+  const card=document.createElement('div'); card.className='card'; card.dataset.verdict=r.v.k;
+  card.innerHTML=`
+    <div class="head">
+      <img class="thumb" src="${url}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="info">
+        <p class="fname">${esc(r.file.name)}</p>
+        <div class="verdict ${r.v.c}">${r.v.t}<span>${r.v.s}</span></div>
+      </div>
+    </div>
+    <div class="section"><h3>Ce que le fichier révèle</h3><ul class="clues">${r.clues.map(c=>`<li class="c-${c.lvl}">${c.txt}</li>`).join('')}</ul></div>
+    ${r.advice?ADVICE:''}
+    <div class="section"><h3>Photo volée sur Internet ?</h3>
+      <p class="small">Ouvrez un de ces sites et glissez-y la même photo : s'il trouve l'image ailleurs, ce n'est pas une photo de l'article.</p>
+      <div class="btns">
+        <a class="btn alt" href="https://lens.google.com/" target="_blank" rel="noopener">Google Lens ↗</a>
+        <a class="btn alt" href="https://tineye.com/" target="_blank" rel="noopener">TinEye ↗</a>
+        <a class="btn alt" href="https://www.bing.com/visualsearch" target="_blank" rel="noopener">Bing Visual Search ↗</a>
+      </div></div>
+    <div class="section"><h3>Détails techniques</h3><table>${r.rows.map(([k,v])=>`<tr><td>${k}</td><td>${v&&v.html?v.html:esc(v)}</td></tr>`).join('')}</table>
+      <p class="small">Rapport généré le ${fmtDate(new Date())}. L'empreinte SHA-256 identifie ce fichier exact : si l'image est modifiée, l'empreinte change.</p></div>`;
+  results.prepend(card);
+  document.getElementById('toolbar').hidden=false;
+}
+function notice(msg){ const d=document.createElement('div'); d.className='card'; d.innerHTML=`<div class="head"><div class="verdict v-orange">⚠️ ${esc(msg)}</div></div>`; results.prepend(d); }
+async function handle(files){
+  if(typeof exifr==='undefined') notice('La lecture EXIF n\'a pas pu se charger (pas de connexion Internet ?). L\'analyse continue, mais sans les données d\'appareil photo. Rechargez la page une fois connecté.');
+  for(const f of files){
+    try{ render(await analyze(f)); }
+    catch(e){ console.error(e); notice('Impossible de lire « '+f.name+' » : '+(e.message||e)); }
+  }
+}
+function clearAll(){ results.innerHTML=''; document.getElementById('toolbar').hidden=true; }
+
+const drop=document.getElementById('drop'), pick=document.getElementById('pick');
+pick.addEventListener('change',()=>{handle([...pick.files]); pick.value='';});
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,()=>drop.classList.remove('over')));
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault(); if(e.dataTransfer.files.length) handle([...e.dataTransfer.files]);});
+window.__analyze=analyze; window.__render=render; // utilisé par les tests
+</script>
+</body>
+</html>
